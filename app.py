@@ -3,6 +3,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import time
+import os
 import io
 import anthropic
 
@@ -11,194 +12,293 @@ from model import run_clustering, run_anomaly_detection, get_recommendation_reas
 
 # --- Page Configuration ---
 st.set_page_config(
-    page_title="Dental Demand AI Platform",
+    page_title="Dental Demand Platform",
     page_icon="🦷",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# --- Premium Dark Theme CSS ---
+# --- Apple-Inspired Design System CSS ---
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
-    /* Global Typography and Background */
+    /* Global Typography & Matte Dark Canvas */
+    html {
+        scroll-behavior: smooth;
+    }
+    
     html, body, [class*="css"] {
-        font-family: 'Outfit', sans-serif;
+        font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'SF Pro Text', 'Helvetica Neue', sans-serif;
+        color: #f5f5f7;
+        letter-spacing: -0.01em;
     }
     
     .stApp {
-        background-color: #0b0f19;
-        background-image: radial-gradient(circle at top right, #1e1b4b 0%, transparent 40%),
-                          radial-gradient(circle at bottom left, #0f172a 0%, transparent 40%);
+        background-color: #070709;
+        background-image: linear-gradient(180deg, #0f0f13 0%, #070709 300px);
         background-attachment: fixed;
     }
 
-    /* Top Hero Banner */
+    /* Subtle Keyframe Entrance Animation */
+    @keyframes appleFadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .apple-card {
+        animation: appleFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Apple-Grade Header Banner (Subtle frosted glass, no neon gradients) */
     .hero-banner {
-        background: linear-gradient(135deg, rgba(30,41,59,0.8) 0%, rgba(15,23,42,0.9) 100%);
-        padding: 2.5rem 2rem;
-        border-radius: 1rem;
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        background: rgba(20, 20, 24, 0.7);
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+        padding: 2.2rem 2.4rem;
+        border-radius: 1.25rem;
         margin-bottom: 2rem;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        position: relative;
-        overflow: hidden;
-    }
-    .hero-banner::before {
-        content: '';
-        position: absolute;
-        top: 0; left: 0; right: 0; height: 4px;
-        background: linear-gradient(90deg, #3b82f6, #8b5cf6, #ec4899);
-    }
-    .hero-title {
-        font-size: 2.5rem;
-        font-weight: 700;
-        background: linear-gradient(90deg, #60a5fa, #c084fc);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        margin-bottom: 0.5rem;
-    }
-    .hero-subtitle {
-        color: #94a3b8;
-        font-size: 1.1rem;
-        font-weight: 400;
-    }
-
-    /* Glassmorphism Metric Cards */
-    div[data-testid="metric-container"] {
-        background: rgba(30, 41, 59, 0.5);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
         border: 1px solid rgba(255, 255, 255, 0.08);
-        padding: 1.5rem;
-        border-radius: 1rem;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
-    div[data-testid="metric-container"]:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
-        border: 1px solid rgba(139, 92, 246, 0.3);
-    }
-    div[data-testid="stMetricValue"] {
-        color: #f8fafc !important;
-    }
-    div[data-testid="stMetricLabel"] {
-        color: #94a3b8 !important;
+    
+    .hero-eyebrow {
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: #86868b;
+        margin-bottom: 0.45rem;
     }
 
-    /* Tabs Styling */
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 1rem;
-        padding-bottom: 0.5rem;
-        background: transparent;
+    .hero-title {
+        font-size: 2.4rem;
+        font-weight: 700;
+        color: #f5f5f7;
+        letter-spacing: -0.03em;
+        margin-bottom: 0.45rem;
+        line-height: 1.15;
     }
-    .stTabs [data-baseweb="tab"] {
-        height: 50px;
-        background-color: transparent;
-        border-radius: 0.5rem;
-        padding: 0.5rem 1.5rem;
-        font-weight: 600;
+
+    .hero-subtitle {
+        color: #a1a1a6;
         font-size: 1.05rem;
-        color: #94a3b8;
-        transition: all 0.2s ease;
-        border: 1px solid transparent;
-    }
-    .stTabs [data-baseweb="tab"]:hover {
-        background-color: rgba(255, 255, 255, 0.05);
-        color: #60a5fa;
-    }
-    .stTabs [aria-selected="true"] {
-        background-color: rgba(30, 41, 59, 0.8);
-        color: #60a5fa !important;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-bottom-color: #8b5cf6 !important;
-        border-bottom-width: 3px !important;
-        box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        font-weight: 400;
+        line-height: 1.5;
+        max-width: 860px;
     }
 
-    /* Expander Cards for Recommendations */
-    div[data-testid="stExpander"] details summary {
-        background-color: rgba(30, 41, 59, 0.6) !important;
-        border-radius: 0.5rem;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        color: #f8fafc;
-    }
-    div[data-testid="stExpander"] details[open] summary {
-        border-bottom-left-radius: 0;
-        border-bottom-right-radius: 0;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    }
-
-    /* Custom Button */
-    .stButton>button {
-        background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
-        color: white !important;
-        border: none;
-        border-radius: 0.5rem;
-        font-weight: 600;
-        padding: 0.5rem 1.5rem;
-        transition: all 0.3s ease;
-        box-shadow: 0 4px 10px rgba(59, 130, 246, 0.4);
-    }
-    .stButton>button:hover {
-        transform: scale(1.02);
-        box-shadow: 0 6px 15px rgba(139, 92, 246, 0.5);
-    }
-
-    /* Container blocks */
-    .premium-container {
-        background: rgba(15, 23, 42, 0.6);
-        padding: 1.5rem;
+    /* Apple Frosted Glass Metric Cards */
+    div[data-testid="metric-container"] {
+        background: rgba(22, 22, 26, 0.75);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        padding: 1.4rem 1.6rem;
         border-radius: 1rem;
-        box-shadow: 0 4px 6px rgba(0,0,0,0.3);
-        border: 1px solid rgba(255,255,255,0.05);
-        margin-top: 1rem;
-        backdrop-filter: blur(5px);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
     }
 
-    /* Text consistency overrides */
-    h1, h2, h3, .stMarkdown p {
-        color: #e2e8f0;
+    div[data-testid="metric-container"]:hover {
+        transform: translateY(-2px);
+        border-color: rgba(255, 255, 255, 0.18);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    div[data-testid="stMetricValue"] {
+        color: #ffffff !important;
+        font-weight: 600 !important;
+        letter-spacing: -0.02em;
+    }
+
+    div[data-testid="stMetricLabel"] {
+        color: #86868b !important;
+        font-size: 0.85rem !important;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+
+    /* Apple-Style Segmented Pill Tabs */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 0.5rem;
+        padding: 0.35rem;
+        background: rgba(24, 24, 28, 0.8);
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        backdrop-filter: blur(20px);
+        width: fit-content;
+        margin-bottom: 1.5rem;
+    }
+
+    .stTabs [data-baseweb="tab"] {
+        height: 38px;
+        background-color: transparent;
+        border-radius: 999px;
+        padding: 0.4rem 1.3rem;
+        font-weight: 500;
+        font-size: 0.92rem;
+        color: #86868b;
+        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        border: none !important;
+    }
+
+    .stTabs [data-baseweb="tab"]:hover {
+        color: #f5f5f7;
+        background-color: rgba(255, 255, 255, 0.05);
+    }
+
+    .stTabs [aria-selected="true"] {
+        background-color: #2c2c30 !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+        font-weight: 600;
+    }
+
+    /* Expander Cards */
+    div[data-testid="stExpander"] details {
+        border-radius: 0.9rem !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        background: rgba(18, 18, 22, 0.6) !important;
+        margin-bottom: 0.75rem;
+    }
+
+    div[data-testid="stExpander"] details summary {
+        background-color: rgba(24, 24, 28, 0.5) !important;
+        color: #f5f5f7 !important;
+        padding: 1rem 1.25rem !important;
+        font-weight: 500;
+        border-radius: 0.9rem;
+    }
+
+    /* Apple-Style Buttons */
+    .stButton>button {
+        background: #0071e3 !important;
+        color: #ffffff !important;
+        border: none !important;
+        border-radius: 999px !important;
+        font-weight: 500 !important;
+        font-size: 0.95rem !important;
+        padding: 0.55rem 1.5rem !important;
+        transition: all 0.2s ease !important;
+        box-shadow: 0 2px 6px rgba(0, 113, 227, 0.25) !important;
+    }
+
+    .stButton>button:hover {
+        background: #0077ed !important;
+        transform: scale(1.01) !important;
+        box-shadow: 0 4px 14px rgba(0, 113, 227, 0.4) !important;
+    }
+
+    /* Clean Card Container */
+    .apple-container {
+        background: rgba(18, 18, 22, 0.65);
+        padding: 1.5rem;
+        border-radius: 1.15rem;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+        margin-top: 1rem;
+        backdrop-filter: blur(16px);
+    }
+
+    /* Section Subheadings */
+    h1, h2, h3 {
+        color: #f5f5f7 !important;
+        font-weight: 600 !important;
+        letter-spacing: -0.02em !important;
+    }
+
+    /* Sidebar Refinements */
+    section[data-testid="stSidebar"] {
+        background-color: #0b0b0e !important;
+        border-right: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .sidebar-badge {
+        display: inline-block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        background: rgba(0, 113, 227, 0.15);
+        color: #2997ff;
+        border: 1px solid rgba(0, 113, 227, 0.3);
+        border-radius: 999px;
+        padding: 0.2rem 0.65rem;
+        margin-bottom: 0.75rem;
     }
 </style>
 """, unsafe_allow_html=True)
 
 
 # --- State Management & Data Loading ---
-st.sidebar.title("🦷 Dental Setup")
-st.sidebar.caption("Provide context dataset to begin analysis.")
+st.sidebar.markdown('<span class="sidebar-badge">ENTERPRISE SYSTEM</span>', unsafe_allow_html=True)
+st.sidebar.title("Dental Demand")
+st.sidebar.caption("Commercial network planning powered by CDC PLACES data.")
 
-uploaded_file = st.sidebar.file_uploader("Upload CDC Data (CSV)", type=["csv"])
+BENCHMARK_PATH = os.path.join(os.path.dirname(__file__), "data", "cdc_places_county_benchmark.csv")
+
+data_mode = st.sidebar.radio(
+    "Data Source",
+    ["CDC 2025 Benchmark (3,142 Counties)", "Upload Custom CSV"],
+    index=0,
+    help="Use the built-in CDC 2025 national benchmark dataset or upload your own CDC PLACES CSV."
+)
 
 @st.cache_data(show_spinner=False)
-def get_cleaned_data_v2(file_obj):
-    return load_and_clean_data(file_obj)
+def get_cleaned_data_v3(file_obj_or_path):
+    return load_and_clean_data(file_obj_or_path)
 
-if not uploaded_file:
-    # Beautiful landing prompt when no file
-    st.markdown("""
-        <div class="hero-banner">
-            <div class="hero-title">🌟 AI-Powered Dental Network Planner</div>
-            <div class="hero-subtitle">Intelligent demographic targeting & clinic expansion strategy.</div>
-        </div>
-    """, unsafe_allow_html=True)
-    st.info("👈 Please upload your CDC PLACES dataset (CSV) in the sidebar to run the models and view insights.", icon="📂")
+df_raw = None
+
+if data_mode == "CDC 2025 Benchmark (3,142 Counties)":
+    if os.path.exists(BENCHMARK_PATH):
+        with st.spinner("Loading CDC National Benchmark..."):
+            df_raw = get_cleaned_data_v3(BENCHMARK_PATH)
+        st.sidebar.caption("Loaded 3,142 US counties from official CDC 2025 benchmark release.")
+    else:
+        st.sidebar.error("Benchmark file not found. Please upload a custom CSV.")
+else:
+    uploaded_file = st.sidebar.file_uploader("Upload CDC Data (CSV)", type=["csv"])
+    if uploaded_file:
+        with st.spinner("Processing Data Pipeline..."):
+            df_raw = get_cleaned_data_v3(uploaded_file)
+    else:
+        st.markdown("""
+            <div class="hero-banner">
+                <div class="hero-eyebrow">HEALTHCARE MARKET INTELLIGENCE</div>
+                <div class="hero-title">Dental Network Expansion Platform</div>
+                <div class="hero-subtitle">Optimize network footprints using CDC PLACES health surveillance data and unsupervised machine learning models.</div>
+            </div>
+        """, unsafe_allow_html=True)
+        st.info("👈 Please upload your CDC PLACES CSV in the sidebar, or switch to 'CDC 2025 Benchmark' to explore immediately.", icon="📁")
+        st.stop()
+
+if df_raw is None or df_raw.empty:
+    st.error("The selected dataset could not be processed. Please check file format.")
     st.stop()
 
-with st.spinner("Processing Data Pipeline..."):
-    df_raw = get_cleaned_data_v2(uploaded_file)
-    
-if df_raw.empty:
-    st.error("The uploaded dataset did not contain the required CDC PLACES target rows (MeasureId='TEETHLOST').")
-    st.stop()
-    
-st.sidebar.success(f"Loaded {len(df_raw)} records.")
-
+# --- Strategic Market Lens (Market Sizing: Rate vs Volume) ---
 st.sidebar.divider()
-st.sidebar.header("Global Weights")
-weight_prev = st.sidebar.slider("Prevalence Weight", 0.0, 1.0, 0.4, 0.1)
+st.sidebar.subheader("Strategic Lens")
+market_lens_choice = st.sidebar.radio(
+    "Optimization Metric",
+    ["Prevalence Rate (%)", "Need Volume (Estimated Patients)"],
+    index=0,
+    help="Prevalence Rate targets highest clinical concentration. Need Volume targets largest total addressable market size."
+)
+is_volume_mode = ("Volume" in market_lens_choice)
+lens_target = 'volume' if is_volume_mode else 'rate'
+
+# --- Global Weights & Filters ---
+st.sidebar.divider()
+st.sidebar.subheader("Demand Scoring Weights")
+weight_prev = st.sidebar.slider("Prevalence / Volume Weight", 0.0, 1.0, 0.4, 0.1)
 weight_pop = st.sidebar.slider("Pop 65+ Weight", 0.0, 1.0, 0.3, 0.1)
 weight_inc = st.sidebar.slider("Income Weight", 0.0, 1.0, 0.2, 0.1)
 weight_dens = st.sidebar.slider("Density Weight", 0.0, 1.0, 0.1, 0.1)
@@ -210,95 +310,190 @@ weights = {
     'density': weight_dens
 }
 
-min_prev = st.sidebar.slider("Min Prevalence Filter (%)", 0.0, 50.0, 10.0, 1.0)
-st.sidebar.divider()
-raw_vs_ai = st.sidebar.toggle("Raw Data vs AI Insights", value=False)
+# Dynamic filter based on active lens
+if not is_volume_mode:
+    min_filter_val = st.sidebar.slider("Min Prevalence Filter (%)", 0.0, 50.0, 10.0, 1.0)
+    df_filtered_source = df_raw[df_raw['Prevalence'] >= min_filter_val]
+else:
+    min_volume_val = st.sidebar.slider("Min Patient Volume Filter", 0, 50000, 1000, 1000)
+    df_filtered_source = df_raw[df_raw.get('Estimated_Patients_In_Need', 0) >= min_volume_val]
 
 st.sidebar.divider()
-st.sidebar.header("🤖 AI Setup")
-api_key = st.sidebar.text_input("Claude API Key", type="password", help="Paste your Anthropic API key to activate the Chatbot.")
+raw_vs_ai = st.sidebar.toggle("Raw Metrics vs AI Segments", value=False)
+
+st.sidebar.divider()
+st.sidebar.subheader("AI Assistant Setup")
+api_key = st.sidebar.text_input("Claude API Key", type="password", help="Paste your Anthropic API key to activate the strategic analyst.")
 
 # --- Process Pipeline ---
-df_scored = calculate_demand_index(df_raw, weights)
-df_filtered = df_scored[df_scored['Prevalence'] >= min_prev]
+df_scored = calculate_demand_index(df_filtered_source, weights, target_lens=lens_target)
+df_filtered = df_scored.copy()
 
 if df_filtered.empty:
-    st.warning("No counties match your Minimum Prevalence Filter.")
+    st.warning("No counties match your current filter criteria.")
     st.stop()
 
-# ML Inference
+# ML Inference (Unsupervised K-Means & Isolation Forest)
 df_final = run_clustering(df_filtered, n_clusters=4)
 df_final = run_anomaly_detection(df_final)
 
-# Sorting for Top Markets by County (drops duplicate tracts per county)
-if 'State' in df_final.columns and 'County' in df_final.columns:
-    df_top = df_final.sort_values(by="Demand_Index", ascending=False).drop_duplicates(subset=['State', 'County']).head(50)
+# Sorting for Top Markets by County
+if is_volume_mode and 'Estimated_Patients_In_Need' in df_final.columns:
+    df_top = df_final.sort_values(by="Estimated_Patients_In_Need", ascending=False).drop_duplicates(subset=['State', 'County']).head(50)
 else:
-    df_top = df_final.sort_values(by="Demand_Index", ascending=False).head(50)
+    df_top = df_final.sort_values(by="Demand_Index", ascending=False).drop_duplicates(subset=['State', 'County']).head(50)
 
-
-# --- Custom App Header ---
-st.markdown("""
+# --- Apple-Grade Hero Header ---
+lens_subtitle = "Volume Focus: Optimized for total addressable patient volume." if is_volume_mode else "Concentration Focus: Optimized for peak tooth-loss disease rates."
+st.markdown(f"""
     <div class="hero-banner">
-        <div class="hero-title">📊 Strategic Decision Platform</div>
-        <div class="hero-subtitle">Optimize your dental network expansion using ML-driven demographic risk and demand models.</div>
+        <div class="hero-eyebrow">COMMERCIAL DECISION PLATFORM · CDC PLACES 2025</div>
+        <div class="hero-title">Strategic Network Expansion</div>
+        <div class="hero-subtitle">{lens_subtitle} Demographic risk analysis, 2D K-Means clustering, and Isolation Forest anomaly detection.</div>
     </div>
 """, unsafe_allow_html=True)
 
+# --- Apple Segmented Tabs ---
+tab_overview, tab_ai, tab_recs, tab_chat = st.tabs(["Overview", "AI Insights", "Expansion Targets", "Strategic Assistant"])
 
-# --- Tabs UI ---
-tab_overview, tab_ai, tab_recs, tab_chat = st.tabs(["🌎 Overview", "🧠 AI Insights", "✨ Recommendations", "🤖 AI Assistant"])
+# Apple Monochromatic Data Palette (Navy/Steel to Electric Blue)
+APPLE_BLUE_SCALE = [
+    [0.0, "#0e1626"],
+    [0.2, "#14315c"],
+    [0.4, "#1d4ed8"],
+    [0.6, "#2563eb"],
+    [0.8, "#38bdf8"],
+    [1.0, "#93c5fd"]
+]
 
 with tab_overview:
-    
-    # 4 Top KPIs in a nice row
+    # 4 Executive KPI Metric Cards
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Total Markets", f"{len(df_final):,}")
-    avg_prev = df_final['Prevalence'].mean()
-    c2.metric("Mean Target Prevalence", f"{avg_prev:.1f}%")
+    c1.metric("Active Markets", f"{len(df_final):,}")
+    
+    if is_volume_mode:
+        total_patients = int(df_final['Estimated_Patients_In_Need'].sum()) if 'Estimated_Patients_In_Need' in df_final.columns else 0
+        c2.metric("Total In-Need Patients", f"{total_patients:,.0f}")
+    else:
+        avg_prev = df_final['Prevalence'].mean()
+        c2.metric("Mean Prevalence Rate", f"{avg_prev:.1f}%")
+        
     top_market = df_top.iloc[0]['County'] if not df_top.empty else "N/A"
-    top_score = df_top.iloc[0]['Demand_Index'] if not df_top.empty else "N/A"
-    c3.metric("Highest Demand Market", top_market, f"Score: {top_score:.1f}")
-    c4.metric("Strategy Mode", "AI-Assisted" if not raw_vs_ai else "Raw")
+    top_state = df_top.iloc[0]['State'] if not df_top.empty and 'State' in df_top.columns else ""
+    top_name = f"{top_market}, {top_state}".strip(", ")
+    
+    if is_volume_mode:
+        top_vol = int(df_top.iloc[0].get('Estimated_Patients_In_Need', 0)) if not df_top.empty else 0
+        c3.metric("Top Opportunity Market", top_name, f"{top_vol:,} patients")
+    else:
+        top_score = df_top.iloc[0]['Demand_Index'] if not df_top.empty else 0
+        top_rate = df_top.iloc[0]['Prevalence'] if not df_top.empty else 0
+        c3.metric("Highest Need Market", top_name, f"{top_rate:.1f}% rate (Score: {top_score:.1f})")
+        
+    c4.metric("Market Lens", "Patient Volume" if is_volume_mode else "Clinical Rate", "Unsupervised ML Active")
 
-    st.write("") # Spacer
+    st.write("")
 
     col_map, col_bar = st.columns([2, 1])
     
     with col_map:
-        st.markdown('<div class="premium-container">', unsafe_allow_html=True)
+        st.markdown('<div class="apple-container">', unsafe_allow_html=True)
         st.subheader("Geographic Demand Distribution")
-        # Ensure we have FIPS or State to plot
+        
+        map_metric = 'Estimated_Patients_In_Need' if is_volume_mode else 'Demand_Index'
+        map_title = "Estimated Patients in Need" if is_volume_mode else "Demand Index"
+        
         if 'FIPS' in df_final.columns:
-            # Aggregate FIPS so we only have one value per county boundary
-            df_map = df_final.groupby('FIPS', as_index=False).agg({'Demand_Index': 'mean', 'Prevalence': 'mean', 'County': 'first'})
-            fig_map = px.choropleth(df_map, geojson="https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json", locations='FIPS', color='Demand_Index',
-                                   color_continuous_scale="Plasma",
-                                   scope="usa",
-                                   hover_name="County",
-                                   hover_data=["Prevalence", "Demand_Index"],
-                                   template="plotly_dark")
-            fig_map.update_geos(bgcolor="rgba(0,0,0,0)", showcoastlines=True, coastlinecolor="rgba(255,255,255,0.2)", showland=True, landcolor="rgba(30,41,59,0.5)")
-            fig_map.update_layout(margin={"r":0,"t":0,"l":0,"b":0}, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+            agg_dict = {'Demand_Index': 'mean', 'Prevalence': 'mean', 'County': 'first'}
+            if 'Estimated_Patients_In_Need' in df_final.columns:
+                agg_dict['Estimated_Patients_In_Need'] = 'mean'
+                
+            df_map = df_final.groupby('FIPS', as_index=False).agg(agg_dict)
+            
+            hover_cols = ["Prevalence", "Demand_Index"]
+            if 'Estimated_Patients_In_Need' in df_map.columns:
+                hover_cols.append("Estimated_Patients_In_Need")
+                
+            fig_map = px.choropleth(
+                df_map,
+                geojson="https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json",
+                locations='FIPS',
+                color=map_metric,
+                color_continuous_scale=APPLE_BLUE_SCALE,
+                scope="usa",
+                hover_name="County",
+                hover_data=hover_cols,
+                template="plotly_dark"
+            )
+            fig_map.update_geos(
+                bgcolor="rgba(0,0,0,0)",
+                showcoastlines=True,
+                coastlinecolor="rgba(255,255,255,0.12)",
+                showland=True,
+                landcolor="rgba(20,20,24,0.6)"
+            )
+            fig_map.update_layout(
+                margin={"r":0,"t":0,"l":0,"b":0},
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                coloraxis_colorbar=dict(
+                    title=dict(text=map_title, font=dict(color="#a1a1a6", size=11)),
+                    tickfont=dict(color="#86868b", size=10)
+                )
+            )
             st.plotly_chart(fig_map, use_container_width=True)
         elif 'State' in df_final.columns:
-            # Aggregate to State level if we don't have county shape
-            df_state = df_final.groupby('State')['Demand_Index'].mean().reset_index()
-            fig_map = px.choropleth(df_state, locations='State', locationmode="USA-states", color='Demand_Index', scope="usa", color_continuous_scale="Plasma", template="plotly_dark")
-            fig_map.update_geos(bgcolor="rgba(0,0,0,0)", showcoastlines=True, coastlinecolor="rgba(255,255,255,0.2)", showland=True, landcolor="rgba(30,41,59,0.5)")
-            fig_map.update_layout(margin={"r":0,"t":0,"l":0,"b":0}, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+            df_state = df_final.groupby('State')[map_metric].mean().reset_index()
+            fig_map = px.choropleth(
+                df_state,
+                locations='State',
+                locationmode="USA-states",
+                color=map_metric,
+                scope="usa",
+                color_continuous_scale=APPLE_BLUE_SCALE,
+                template="plotly_dark"
+            )
+            fig_map.update_geos(
+                bgcolor="rgba(0,0,0,0)",
+                showcoastlines=True,
+                coastlinecolor="rgba(255,255,255,0.12)",
+                showland=True,
+                landcolor="rgba(20,20,24,0.6)"
+            )
+            fig_map.update_layout(
+                margin={"r":0,"t":0,"l":0,"b":0},
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)"
+            )
             st.plotly_chart(fig_map, use_container_width=True)
-        else:
-            fig_scatter = px.scatter(df_final, x="Prevalence", y="Demand_Index", size="Demand_Index", color="Demand_Index", hover_name="County", template="plotly_dark")
-            fig_scatter.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
-            st.plotly_chart(fig_scatter, use_container_width=True)
+            
         st.markdown('</div>', unsafe_allow_html=True)
 
     with col_bar:
-        st.markdown('<div class="premium-container">', unsafe_allow_html=True)
-        st.subheader("Top Counties")
-        fig_bar = px.bar(df_top.head(10), x="Demand_Index", y="County", orientation='h', color='Prevalence', color_continuous_scale='Purpor', template="plotly_dark")
-        fig_bar.update_layout(yaxis={'categoryorder':'total ascending'}, margin={"r":0,"t":30,"l":0,"b":0}, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+        st.markdown('<div class="apple-container">', unsafe_allow_html=True)
+        bar_title = "Top Markets by Patient Volume" if is_volume_mode else "Top Markets by Clinical Need"
+        st.subheader(bar_title)
+        
+        x_axis_metric = 'Estimated_Patients_In_Need' if is_volume_mode else 'Demand_Index'
+        df_top_plot = df_top.head(10).copy()
+        
+        fig_bar = px.bar(
+            df_top_plot,
+            x=x_axis_metric,
+            y="County",
+            orientation='h',
+            color=x_axis_metric,
+            color_continuous_scale=APPLE_BLUE_SCALE,
+            template="plotly_dark"
+        )
+        fig_bar.update_layout(
+            yaxis={'categoryorder':'total ascending', 'tickfont': dict(color="#a1a1a6")},
+            xaxis={'tickfont': dict(color="#86868b")},
+            margin={"r":0,"t":25,"l":0,"b":0},
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            coloraxis_showscale=False
+        )
         st.plotly_chart(fig_bar, use_container_width=True)
         st.markdown('</div>', unsafe_allow_html=True)
 
@@ -308,13 +503,11 @@ with tab_ai:
         col_c1, col_c2 = st.columns(2)
         
         with col_c1:
-            st.markdown('<div class="premium-container">', unsafe_allow_html=True)
+            st.markdown('<div class="apple-container">', unsafe_allow_html=True)
             st.subheader("Market Clusters (K-Means)")
-            st.markdown("Counties dynamically segmented using 100% real numeric data.")
+            st.caption("Counties segmented using authentic demographic & epidemiological features.")
             
-            x_col = "Prevalence" 
-            
-            # Determine best y_col based on what's available
+            x_col = "Prevalence"
             if "Median_Income" in df_final.columns:
                 y_col = "Median_Income"
             elif "TotalPopulation" in df_final.columns:
@@ -324,98 +517,167 @@ with tab_ai:
             
             if x_col in df_final.columns and y_col in df_final.columns:
                 use_log = (y_col == "TotalPopulation")
-                fig_cluster = px.scatter(df_final, x=x_col, y=y_col, color="Cluster_Name",
-                                         hover_name="County", size="Demand_Index",
-                                         log_y=use_log,
-                                         color_discrete_sequence=px.colors.qualitative.Pastel,
-                                         template="plotly_dark")
-                fig_cluster.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin={"t":10})
+                
+                # Apple clean pastel palette
+                apple_palette = ["#38bdf8", "#34d399", "#f59e0b", "#a78bfa"]
+                
+                fig_cluster = px.scatter(
+                    df_final,
+                    x=x_col,
+                    y=y_col,
+                    color="Cluster_Name",
+                    hover_name="County",
+                    size="Demand_Index",
+                    log_y=use_log,
+                    color_discrete_sequence=apple_palette,
+                    template="plotly_dark"
+                )
+                fig_cluster.update_layout(
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    plot_bgcolor="rgba(0,0,0,0)",
+                    margin={"t":10, "b":10},
+                    legend=dict(
+                        orientation="h",
+                        yanchor="bottom",
+                        y=1.02,
+                        xanchor="right",
+                        x=1,
+                        font=dict(color="#86868b", size=10)
+                    )
+                )
                 st.plotly_chart(fig_cluster, use_container_width=True)
-            else:
-                st.info("Insufficient features for 2D clustering plot.")
             st.markdown('</div>', unsafe_allow_html=True)
                 
         with col_c2:
-            st.markdown('<div class="premium-container">', unsafe_allow_html=True)
+            st.markdown('<div class="apple-container">', unsafe_allow_html=True)
             st.subheader("Market Anomalies (Isolation Forest)")
-            st.markdown("Unsupervised ML identifies statistically unusual markets based on raw features.")
+            st.caption("Unsupervised anomaly detection surfaces statistically unusual markets.")
             
             if 'Anomaly_Score' in df_final.columns and df_final['Is_Anomaly'].sum() > 0:
                 df_anom = df_final[df_final['Is_Anomaly']].sort_values(by="Anomaly_Score", ascending=False).head(10)
                 
                 if not df_anom.empty:
-                    fig_imp = px.bar(df_anom, x='Anomaly_Score', y='County', orientation='h', color='Anomaly_Score', color_continuous_scale='Teal', template="plotly_dark")
-                    fig_imp.update_layout(yaxis={'categoryorder':'total ascending'}, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", margin={"t":10})
-                    st.plotly_chart(fig_imp, use_container_width=True)
+                    fig_anom = px.bar(
+                        df_anom,
+                        x='Anomaly_Score',
+                        y='County',
+                        orientation='h',
+                        color='Anomaly_Score',
+                        color_continuous_scale=APPLE_BLUE_SCALE,
+                        template="plotly_dark"
+                    )
+                    fig_anom.update_layout(
+                        yaxis={'categoryorder':'total ascending', 'tickfont': dict(color="#a1a1a6")},
+                        xaxis={'tickfont': dict(color="#86868b")},
+                        paper_bgcolor="rgba(0,0,0,0)",
+                        plot_bgcolor="rgba(0,0,0,0)",
+                        margin={"t":10, "b":10},
+                        coloraxis_showscale=False
+                    )
+                    st.plotly_chart(fig_anom, use_container_width=True)
                 else:
-                    st.info("No significant statistical anomalies detected in this dataset.")
+                    st.info("No significant statistical outliers detected in this subset.")
             else:
-                st.info("Isolation Forest requires multiple numeric columns to detect anomalies reliably.")
+                st.info("Isolation Forest requires multiple numeric features to detect outliers.")
             st.markdown('</div>', unsafe_allow_html=True)
+            
+        # Cluster Profile Executive Table
+        st.markdown('<div class="apple-container">', unsafe_allow_html=True)
+        st.subheader("Cluster Profile Breakdown")
+        st.caption("Summary characteristics for strategic footprint planning.")
+        
+        if 'Cluster_Name' in df_final.columns:
+            cluster_summary = df_final.groupby('Cluster_Name').agg(
+                Counties=('County', 'count'),
+                Avg_Prevalence=('Prevalence', lambda s: f"{s.mean():.1f}%"),
+                Avg_Population=('TotalPopulation', lambda s: f"{s.mean():,.0f}" if not s.isna().all() else "N/A"),
+                Total_Patients_In_Need=('Estimated_Patients_In_Need', lambda s: f"{s.sum():,.0f}" if 'Estimated_Patients_In_Need' in df_final.columns else "N/A")
+            ).reset_index()
+            st.dataframe(cluster_summary, use_container_width=True, hide_index=True)
+        st.markdown('</div>', unsafe_allow_html=True)
     else:
-        st.warning("AI Insights are toggled off. Toggle 'Raw Data vs AI Insights' in the sidebar to view.")
+        st.warning("AI Insights are toggled off in the sidebar.")
 
 
 with tab_recs:
-    col_btn, col_blank = st.columns([1, 4])
+    col_btn, col_export = st.columns([1, 1])
     with col_btn:
-        generate = st.button("Generate Strategy Report", use_container_width=True)
+        generate = st.button("Generate Strategy Dossier", use_container_width=True)
         
+    with col_export:
+        # One-click CSV export of top targets
+        export_cols = [c for c in ['County', 'State', 'Demand_Index', 'Prevalence', 'Estimated_Patients_In_Need', 'TotalPopulation', 'Cluster_Name', 'Is_Anomaly'] if c in df_final.columns]
+        csv_data = df_top[export_cols].to_csv(index=False)
+        st.download_button(
+            label="Download Expansion Targets (CSV)",
+            data=csv_data,
+            file_name="dental_expansion_targets.csv",
+            mime="text/csv",
+            use_container_width=True
+        )
+
     if generate:
-        with st.spinner("Compiling ML Predictions..."):
-            time.sleep(1)
+        with st.spinner("Compiling Strategic Dossier..."):
+            time.sleep(0.4)
             
-        st.subheader("Top 5 Strategic Expansion Targets")
+        st.subheader("Top Priority Expansion Targets")
         top_5 = df_top.head(5)
         
         for idx, row in top_5.iterrows():
-            with st.expander(f"📍 {row['County']}, {row.get('State','')} — Demand Score: {row['Demand_Index']}", expanded=True):
-                r1, r2, r3 = st.columns(3)
-                r1.metric("Strategic Tier", row.get('Cluster_Name', 'General Tier'))
+            c_name = row['County']
+            s_name = row.get('State', '')
+            d_score = row.get('Demand_Index', 0)
+            in_need = int(row.get('Estimated_Patients_In_Need', 0))
+            
+            header_text = f"📍 {c_name}, {s_name} — Demand Score: {d_score:.1f}"
+            if in_need > 0:
+                header_text += f" | ~{in_need:,} In-Need Patients"
                 
-                size = "Large" if row['Demand_Index'] > 85 else ("Medium" if row['Demand_Index'] > 60 else "Small")
-                r2.metric("Recommended Format", size)
+            with st.expander(header_text, expanded=True):
+                r1, r2, r3 = st.columns(3)
+                r1.metric("Strategic Segment", row.get('Cluster_Name', 'Standard Tier'))
+                
+                size = "Flagship Clinic" if d_score > 80 else ("Regional Practice" if d_score > 55 else "Community Clinic")
+                r2.metric("Recommended Footprint", size)
                 
                 is_anomaly = row.get('Is_Anomaly', False)
-                r3.metric("Anomaly Status", "⚠️ Outlier Market" if is_anomaly else "Standard Market")
+                r3.metric("Anomaly Flag", "Statistical Outlier" if is_anomaly else "Baseline Market")
                 
-                st.markdown("**Strategic Reasoning:**")
-                st.info(f"{get_recommendation_reasoning(row)}")
-                
+                st.markdown("**Strategic Rationale:**")
+                st.info(get_recommendation_reasoning(row))
     else:
-        st.info("Click 'Generate Strategy Report' to view personalized expansion plans.")
+        st.info("Click 'Generate Strategy Dossier' above to view detailed site-by-site expansion briefings.")
 
-    # Data viewer
     st.divider()
-    with st.expander("Explore Full Analyzed Dataset (CSV)"):
+    with st.expander("Explore Full Analyzed Dataset (Interactive Table)"):
         st.dataframe(df_final, use_container_width=True)
 
 
 with tab_chat:
-    st.header("🤖 Live Data AI Assistant")
-    st.markdown("Chat with your real data! Ask dynamic questions about market conditions, trends, or recommendations.")
+    st.header("Executive Strategic Assistant")
+    st.caption("Interact with your real health data to query geographic patterns and expansion opportunities.")
     
     if not api_key:
-        st.warning("Please paste your Claude API Key in the left sidebar to activate the AI Chatbot.")
+        st.warning("Please paste your Claude API Key in the left sidebar to activate the interactive analyst.")
     else:
-        st.markdown('<div class="premium-container">', unsafe_allow_html=True)
+        st.markdown('<div class="apple-container">', unsafe_allow_html=True)
         if "chat_history" not in st.session_state:
-            st.session_state.chat_history = [{"role": "assistant", "content": "Hello! I am ready to analyze your currently loaded dental demand metrics. What would you like to know?"}]
+            st.session_state.chat_history = [{"role": "assistant", "content": "Welcome. I am ready to analyze your active dental demand dataset. Which markets or regional trends would you like to explore?"}]
             
         for msg in st.session_state.chat_history:
             st.chat_message(msg["role"]).write(msg["content"])
             
-        user_query = st.chat_input("E.g., Which state has the most markets in the top 10?")
+        user_query = st.chat_input("E.g., Which county has the highest patient volume?")
         
         if user_query:
             st.chat_message("user").write(user_query)
             st.session_state.chat_history.append({"role": "user", "content": user_query})
             
-            with st.spinner("AI is analyzing live data..."):
+            with st.spinner("Analyzing active data..."):
                 try:
-                    summary = f"Total Datapoints: {len(df_final)}\nOverall Avg Prevalence: {df_final['Prevalence'].mean():.2f}%\n"
-                    top_5_markets = df_top.head(5)[['County', 'State', 'Demand_Index', 'Cluster_Name']].to_string()
-                    prompt = f"Data Summary:\n{summary}\nTop 5 Demands:\n{top_5_markets}\n\nUser Question:\n{user_query}\n\nProvide a concise and strategic answer using only the data trends above. Do NOT make up markets."
+                    summary = f"Total Markets: {len(df_final)}\nMean Prevalence: {df_final['Prevalence'].mean():.2f}%\n"
+                    top_5_summary = df_top.head(5)[['County', 'State', 'Demand_Index', 'Prevalence', 'Estimated_Patients_In_Need', 'Cluster_Name']].to_string()
+                    prompt = f"Data Summary:\n{summary}\nTop Demands:\n{top_5_summary}\n\nQuestion:\n{user_query}\n\nProvide a concise executive answer based strictly on this real dataset."
                     
                     client = anthropic.Anthropic(api_key=api_key)
                     response = client.messages.create(
@@ -427,5 +689,5 @@ with tab_chat:
                     st.chat_message("assistant").write(response.content[0].text)
                     st.session_state.chat_history.append({"role": "assistant", "content": response.content[0].text})
                 except Exception as e:
-                    st.error(f"Error generating response: {e}")
+                    st.error(f"Analysis error: {e}")
         st.markdown('</div>', unsafe_allow_html=True)

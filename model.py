@@ -11,7 +11,7 @@ def run_clustering(df, n_clusters=4):
     df_clustered = df.copy()
     
     # Try all possible numeric features, prioritize enriched ones, but fallback to TotalPopulation if available
-    potential_features = ['Prevalence', 'Population_65_Plus', 'Median_Income', 'Urban_Density', 'TotalPopulation']
+    potential_features = ['Prevalence', 'Population_65_Plus', 'Median_Income', 'Urban_Density', 'TotalPopulation', 'Estimated_Patients_In_Need']
     available_features = [f for f in potential_features if f in df_clustered.columns]
     
     # Force numeric to prevent string reduction errors from cached data
@@ -77,7 +77,7 @@ def run_anomaly_detection(df):
     """
     df_ml = df.copy()
     
-    potential_features = ['Prevalence', 'Population_65_Plus', 'Median_Income', 'Urban_Density', 'TotalPopulation']
+    potential_features = ['Prevalence', 'Population_65_Plus', 'Median_Income', 'Urban_Density', 'TotalPopulation', 'Estimated_Patients_In_Need']
     available_features = [f for f in potential_features if f in df_ml.columns]
     
     # Force numeric
@@ -111,8 +111,12 @@ def get_recommendation_reasoning(row):
     cluster = row.get('Cluster_Name', 'General Tier')
     demand = row.get('Demand_Index', 50)
     is_anomaly = row.get('Is_Anomaly', False)
+    in_need = int(row.get('Estimated_Patients_In_Need', 0))
     
     reasoning = f"This market falls into the '{cluster}' segment with a {prev:.1f}% tooth-loss prevalence. "
+    
+    if in_need > 0:
+        reasoning += f"Estimated addressable patient volume is ~{in_need:,} individuals. "
     
     if demand > 80:
         reasoning += "Extremely high calculated demand suggests prioritizing high-volume restorative care. "

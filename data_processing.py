@@ -4,17 +4,25 @@ import numpy as np
 def load_and_clean_data(file_path_or_buffer):
     """
     Loads CDC PLACES dataset combined with demographics.
-    Filters to: MeasureId == TEETHLOST, DataValueTypeID == CrdPrv, Year == 2022.
+    Filters to dental tooth loss measure (TEETHLOST / crude prevalence) and latest year.
+    Computes addressable patient need volume.
     """
     df = pd.read_csv(file_path_or_buffer)
     
     # Filter CDC PLACES conditions if columns exist
-    if 'MeasureId' in df.columns:
+    if 'MeasureId' in df.columns and 'TEETHLOST' in df['MeasureId'].values:
         df = df[df['MeasureId'] == 'TEETHLOST']
-    if 'DataValueTypeID' in df.columns:
+    elif 'Measure' in df.columns:
+        mask = df['Measure'].astype(str).str.contains('teeth lost|tooth loss', case=False, na=False)
+        if mask.any():
+            df = df[mask]
+
+    if 'DataValueTypeID' in df.columns and 'CrdPrv' in df['DataValueTypeID'].values:
         df = df[df['DataValueTypeID'] == 'CrdPrv']
-    if 'Year' in df.columns:
-        df = df[df['Year'] == 2022]
+
+    if 'Year' in df.columns and len(df['Year'].dropna().unique()) > 1:
+        latest_year = df['Year'].max()
+        df = df[df['Year'] == latest_year]
         
     # Standardize column names
     col_mapping = {
@@ -27,7 +35,8 @@ def load_and_clean_data(file_path_or_buffer):
         'Median Income': 'Median_Income',
         'UrbanDensity': 'Urban_Density',
         'Urban Density': 'Urban_Density',
-        'LocationID': 'FIPS' # Useful for mapping
+        'LocationID': 'FIPS',
+        'CountyFIPS': 'FIPS'
     }
     df.rename(columns=col_mapping, inplace=True)
     
@@ -37,14 +46,21 @@ def load_and_clean_data(file_path_or_buffer):
     elif 'LocationName' in df.columns:
         df.rename(columns={'LocationName': 'County'}, inplace=True)
         
-    # Clean TotalPopulation if it exists to unlock 2D clustering and anomaly detection
+    # Clean TotalPopulation if it exists
     if 'TotalPopulation' in df.columns:
         df['TotalPopulation'] = df['TotalPopulation'].astype(str).str.replace(',', '', regex=False).str.replace('"', '', regex=False).str.strip()
         df['TotalPopulation'] = pd.to_numeric(df['TotalPopulation'], errors='coerce')
     
     # Drop rows with missing Prevalence
     if 'Prevalence' in df.columns:
+        df['Prevalence'] = pd.to_numeric(df['Prevalence'], errors='coerce')
         df = df.dropna(subset=['Prevalence'])
+        
+    # Calculate Addressable Need Volume (Market Sizing)
+    if 'TotalPopulation' in df.columns and 'Prevalence' in df.columns:
+        df['Estimated_Patients_In_Need'] = (df['Prevalence'] / 100.0 * df['TotalPopulation']).round(0).fillna(0).astype(int)
+    else:
+        df['Estimated_Patients_In_Need'] = 0
         
     # Ensure FIPS is a 5 digit string (extracting county from tract if needed)
     if 'FIPS' in df.columns:
@@ -62,10 +78,10 @@ def load_and_clean_data(file_path_or_buffer):
         
     return df
 
-def calculate_demand_index(df, weights):
+def calculate_demand_index(df, weights, target_lens='rate'):
     """
     Calculates the combined Dental Demand Index based on weighted features.
-    Weights is a dict: {'prevalence': 0.4, 'pop65': 0.3, 'income': 0.2, 'density': 0.1}
+    target_lens: 'rate' (prevalence %) or 'volume' (estimated patients in need)
     """
     df_scored = df.copy()
     
@@ -76,10 +92,13 @@ def calculate_demand_index(df, weights):
         val = (series - mn) / (mx - mn) * 100
         return 100 - val if invert else val
 
-    if 'Prevalence' in df_scored.columns:
-        norm_prev = safe_normalize(df_scored['Prevalence'])
+    # Primary target metric normalization based on the executive lens
+    if target_lens == 'volume' and 'Estimated_Patients_In_Need' in df_scored.columns:
+        norm_target = safe_normalize(df_scored['Estimated_Patients_In_Need'])
+    elif 'Prevalence' in df_scored.columns:
+        norm_target = safe_normalize(df_scored['Prevalence'])
     else:
-        norm_prev = pd.Series(50.0, index=df_scored.index)
+        norm_target = pd.Series(50.0, index=df_scored.index)
         
     if 'Population_65_Plus' in df_scored.columns:
         norm_pop = safe_normalize(df_scored['Population_65_Plus'])
@@ -87,8 +106,6 @@ def calculate_demand_index(df, weights):
         norm_pop = pd.Series(50.0, index=df_scored.index)
 
     if 'Median_Income' in df_scored.columns:
-        # Lower median income = higher baseline demand scoring conventionally, 
-        # so we invert the income.
         norm_inc = safe_normalize(df_scored['Median_Income'], invert=True) 
     else:
         norm_inc = pd.Series(50.0, index=df_scored.index)
@@ -99,7 +116,7 @@ def calculate_demand_index(df, weights):
         norm_dens = pd.Series(50.0, index=df_scored.index)
 
     df_scored['Demand_Index'] = (
-        norm_prev * weights.get('prevalence', 0.4) +
+        norm_target * weights.get('prevalence', 0.4) +
         norm_pop * weights.get('pop65', 0.3) +
         norm_inc * weights.get('income', 0.2) +
         norm_dens * weights.get('density', 0.1)
