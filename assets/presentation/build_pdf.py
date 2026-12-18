@@ -1,9 +1,10 @@
 import os
-import time
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-path_dir = r"C:\Users\Amirthesh\Desktop\New folder\Dental_Demand_Platform"
-os.chdir(path_dir)
+presentation_dir = Path(__file__).resolve().parent
+mockups_dir = presentation_dir.parent / "mockups"
+os.chdir(presentation_dir)
 
 def main():
     print("Starting Playwright...")
@@ -12,13 +13,13 @@ def main():
         page = browser.new_page(viewport={"width": 1280, "height": 720})
 
         print("Capturing MVP Dashboard...")
-        mvp_url = f"file:///{path_dir.replace(chr(92), '/')}/mvp.html"
+        mvp_url = (mockups_dir / "mvp.html").as_uri()
         page.goto(mvp_url)
         page.wait_for_timeout(2000)
         page.screenshot(path="mvp_highres.png")
 
         print("Capturing Phase 2 Dashboard...")
-        index_url = f"file:///{path_dir.replace(chr(92), '/')}/index.html"
+        index_url = (mockups_dir / "index.html").as_uri()
         page.goto(index_url)
         page.wait_for_timeout(2000)
         
@@ -43,7 +44,7 @@ def main():
             f.write(html)
 
         print("Rendering PDF...")
-        pres_url = f"file:///{path_dir.replace(chr(92), '/')}/presentation.html"
+        pres_url = (presentation_dir / "presentation.html").as_uri()
         page.goto(pres_url)
         page.wait_for_timeout(2000)
 

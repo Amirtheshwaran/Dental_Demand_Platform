@@ -245,9 +245,9 @@ BENCHMARK_PATH = os.path.join(os.path.dirname(__file__), "data", "cdc_places_cou
 
 data_mode = st.sidebar.radio(
     "Data Source",
-    ["CDC 2025 Benchmark (3,142 Counties)", "Upload Custom CSV"],
+    ["CDC 2025 Benchmark (Bundled CSV)", "Upload Custom CSV"],
     index=0,
-    help="Use the built-in CDC 2025 national benchmark dataset or upload your own CDC PLACES CSV."
+    help="Use the built-in CDC 2025 benchmark dataset (50 states, DC, and PR) or upload your own CDC PLACES CSV."
 )
 
 @st.cache_data(show_spinner=False)
@@ -256,11 +256,11 @@ def get_cleaned_data_v3(file_obj_or_path):
 
 df_raw = None
 
-if data_mode == "CDC 2025 Benchmark (3,142 Counties)":
+if data_mode == "CDC 2025 Benchmark (Bundled CSV)":
     if os.path.exists(BENCHMARK_PATH):
         with st.spinner("Loading CDC National Benchmark..."):
             df_raw = get_cleaned_data_v3(BENCHMARK_PATH)
-        st.sidebar.caption("Loaded 3,142 US counties from official CDC 2025 benchmark release.")
+        st.sidebar.caption(f"Loaded {len(df_raw):,} county/jurisdiction rows from the bundled CDC 2025 benchmark CSV.")
     else:
         st.sidebar.error("Benchmark file not found. Please upload a custom CSV.")
 else:
